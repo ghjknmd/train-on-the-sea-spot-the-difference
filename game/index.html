@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>列车压海 · 找不同 | Train on the Sea — Spot the Difference</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;background:linear-gradient(180deg,#081a2e,#0b2239 40%,#0a2c47);color:#eef6ff;min-height:100vh}
+header{max-width:1180px;margin:auto;padding:18px 16px 8px;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+h1{font-size:25px;margin:0}h1 span{color:#ffd166}.en{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.65;margin-top:2px}
+.sub{opacity:.85;font-size:14px;margin-top:5px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.pill{background:#123656;border:1px solid #2b5a86;border-radius:999px;padding:7px 12px;font-size:14px}
+.pill.hot{border-color:#ffd166;color:#ffd166}
+button{background:#ffd166;color:#17324f;border:0;border-radius:999px;padding:9px 16px;font-weight:700;cursor:pointer;box-shadow:0 4px 14px rgba(255,209,102,.25)}
+button:active{transform:scale(.97)}button.ghost{background:#123656;color:#eef6ff;border:1px solid #2b5a86;box-shadow:none}
+main{max-width:1180px;margin:auto;padding:10px 16px 28px}
+#progress{height:8px;background:#123656;border-radius:99px;overflow:hidden;margin:4px 0 12px}
+#progress i{display:block;height:100%;width:0;background:linear-gradient(90deg,#2ee66b,#ffd166);border-radius:99px;transition:width .35s}
+.boards{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+figure{margin:0;background:#0e2c4a;border:1px solid #2b5a86;border-radius:16px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+figcaption{font-size:13px;opacity:.85;padding:2px 4px 8px}
+canvas{width:100%;height:auto;display:block;border-radius:10px;cursor:crosshair;touch-action:manipulation}
+#msg{min-height:30px;text-align:center;font-size:17px;font-weight:700;padding:14px 6px 2px;color:#ffd166}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:5}
+#overlay{position:fixed;inset:0;background:rgba(4,16,30,.72);display:none;align-items:center;justify-content:center;z-index:6;padding:20px}
+#overlay.show{display:flex}
+.card{background:#0e2c4a;border:1px solid #2b5a86;border-radius:20px;padding:30px 36px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.5);max-width:420px;width:100%}
+.card h2{margin:0 0 6px;font-size:26px}.stars{font-size:44px;color:#ffd166;letter-spacing:8px;margin:10px 0;text-shadow:0 0 22px rgba(255,209,102,.55)}
+.card p{opacity:.88;line-height:1.7;margin:6px 0 18px}
+@media(max-width:760px){.boards{grid-template-columns:1fr}h1{font-size:20px}}
+</style></head><body>
+<header><div><h1>列车压海 <span>· 找不同</span></h1><div class="en">Train on the Sea — Spot the Difference</div>
+<div class="sub">两张图里藏着 7 处不一样，点任意一张图的差异处。点错 +5 秒，提示 +10 秒。</div></div>
+<div class="bar"><span class="pill" id="level">第 1 / 3 关</span><span class="pill" id="found">已找到 0 / 7</span>
+<span class="pill" id="streak">连对 0</span><span class="pill" id="time">00:00</span>
+<button class="ghost" id="sound">音效 开</button><button class="ghost" id="hint">提示 Hint</button>
+<button class="ghost" id="restart">重开 Restart</button><button id="next" hidden>下一关 Next →</button></div></header>
+<main><div id="progress"><i></i></div><div class="boards">
+<figure><figcaption>原图 Original</figcaption><canvas id="a" width="800" height="500"></canvas></figure>
+<figure><figcaption>找不同 Find the differences</figcaption><canvas id="b" width="800" height="500"></canvas></figure>
+</div><div id="msg">开始吧，第一处往往在天上。</div></main>
+<canvas id="confetti"></canvas>
+<div id="overlay"><div class="card"><h2>全部通关！</h2><div class="en">All levels clear</div>
+<div class="stars" id="stars">★★★</div><p id="final"></p><button id="again">再玩一次 Play again</button></div></div>
+<script>
+"use strict";
+const LEVELS=[
+ {name:"清晨海面 Morning",sky:["#8fd0f2","#e8f7ff"],sea:["#1b7fb8","#0b4f7c"],sun:"#ffd166",
+  diffs:[[648,86,42,"右上角多了一只海鸥"],[548,238,46,"座头鲸的水柱不见了"],[300,332,34,"一扇车窗熄了灯"],[150,428,44,"少了一只跟跃的海豚"],[96,205,40,"小岛灯塔的红条纹没了"],[398,78,52,"中间多了一朵云"],[472,286,36,"车头的小红旗不见了"]]},
+ {name:"金色黄昏 Golden Dusk",sky:["#f2a65a","#ffe3b3"],sea:["#256d9e","#123f63"],sun:"#ff8c42",
+  diffs:[[120,90,44,"太阳旁边多了一只海鸥"],[620,300,48,"鲸鱼尾巴上的白斑没了"],[210,332,34,"一扇车窗变成了蓝色"],[690,430,44,"多了一只海豚"],[96,205,40,"灯塔的灯亮了"],[330,70,52,"一朵云不见了"],[472,286,36,"小红旗换成了蓝旗"]]},
+ {name:"月夜海面 Moonlit Night",sky:["#16294d","#35507a"],sea:["#144a73","#082f4d"],sun:"#f4f1de",
+  diffs:[[648,86,42,"月亮旁边少了一颗星"],[548,238,46,"鲸鱼的水柱变成了两股"],[390,332,34,"一扇车窗熄了灯"],[150,428,44,"海豚换了方向"],[96,205,40,"小岛上多了一棵树"],[180,70,52,"左上角多了一朵云"],[472,286,36,"车头的小红旗不见了"]]}
+];
+let li=0,found=new Set(),penalty=0,start=Date.now(),timer=null,hintAt=0,streak=0,bestStreak=0,totalTime=0,done=false,soundOn=true,audio=null;
+const $=id=>document.getElementById(id),ca=$("a"),cb=$("b"),cc=$("confetti");
+function fmt(s){return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0")}
+function elapsed(){return Math.floor((Date.now()-start)/1000)+penalty}
+function tick(){$("time").textContent=fmt(elapsed())}
+function beep(freqs,gap){if(!soundOn)return;try{audio=audio||new(window.AudioContext||window.webkitAudioContext)();
+ freqs.forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type="sine";o.frequency.value=f;
+ g.gain.setValueAtTime(.16,audio.currentTime+i*gap);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+i*gap+.28);
+ o.connect(g).connect(audio.destination);o.start(audio.currentTime+i*gap);o.stop(audio.currentTime+i*gap+.3)})}catch(e){}}
+const sfx={good:()=>beep([660,880],.09),bad:()=>beep([180],0),win:()=>beep([523,659,784,1046],.13)};
+let parts=[];function burst(n){cc.width=innerWidth;cc.height=innerHeight;
+ const cols=["#ffd166","#2ee66b","#7fc4e8","#ff8c42","#f4f1de"];
+ for(let i=0;i<n;i++)parts.push({x:innerWidth/2+(Math.random()-.5)*innerWidth*.7,y:-20-Math.random()*120,
+  vx:(Math.random()-.5)*3,vy:2+Math.random()*3.4,s:5+Math.random()*7,r:Math.random()*Math.PI,
+  vr:(Math.random()-.5)*.25,c:cols[i%cols.length]})}
+function drawConfetti(){const c=cc.getContext("2d");c.clearRect(0,0,cc.width,cc.height);
+ parts=parts.filter(p=>p.y<innerHeight+30);
+ parts.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;c.save();c.translate(p.x,p.y);c.rotate(p.r);
+  c.fillStyle=p.c;c.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);c.restore()})}
+function cloud(c,x,y,s,col){c.fillStyle=col;c.beginPath();[[0,0,34],[34,-10,42],[72,0,32],[36,10,44]].forEach(p=>{c.moveTo(x+p[0]*s+p[2]*s,y+p[1]*s);c.arc(x+p[0]*s,y+p[1]*s,p[2]*s,0,7)});c.fill()}
+function gull(c,x,y,s,t){const bob=Math.sin(t*2.2+x*.02)*4;c.strokeStyle="#23405c";c.lineWidth=3.4;c.lineCap="round";c.beginPath();
+ c.moveTo(x-18*s,y+bob);c.quadraticCurveTo(x-7*s,y-11*s+bob,x,y+bob);c.quadraticCurveTo(x+7*s,y-11*s+bob,x+18*s,y+bob);c.stroke()}
+function dolphin(c,x,y,flip,t){const bob=Math.sin(t*2+x*.015)*5;c.save();c.translate(x,y+bob);c.scale(flip,1);c.fillStyle="#5b8fb9";c.beginPath();c.moveTo(-42,8);c.quadraticCurveTo(-8,-26,38,-8);c.quadraticCurveTo(50,-3,42,4);c.quadraticCurveTo(8,18,-30,16);c.closePath();c.fill();
+ c.beginPath();c.moveTo(-38,6);c.lineTo(-58,-10);c.lineTo(-54,12);c.closePath();c.fill();c.fillStyle="#10283f";c.beginPath();c.arc(30,-4,3,0,7);c.fill();c.restore()}
+function draw(cv,variant,t){
+ const L=LEVELS[li],c=cv.getContext("2d"),d=i=>variant&&i<7;
+ const sky=c.createLinearGradient(0,0,0,300);sky.addColorStop(0,L.sky[0]);sky.addColorStop(1,L.sky[1]);c.fillStyle=sky;c.fillRect(0,0,800,305);
+ const glow=c.createRadialGradient(120,88,10,120,88,130);glow.addColorStop(0,li===2?"rgba(244,241,222,.5)":"rgba(255,209,102,.55)");glow.addColorStop(1,"rgba(255,209,102,0)");
+ c.fillStyle=glow;c.fillRect(0,0,300,260);
+ c.fillStyle=L.sun;c.beginPath();c.arc(120,88,42,0,7);c.fill();
+ if(li===2){c.fillStyle="#16294d";c.beginPath();c.arc(140,76,38,0,7);c.fill();
+   [[250,60],[430,44],[560,120],[720,150],[300,140]].forEach((p,i)=>{c.fillStyle="rgba(255,255,255,"+(.45+.55*Math.abs(Math.sin(t*1.6+i*1.7)))+")";
+     c.beginPath();c.arc(p[0],p[1],3,0,7);c.fill()});
+   if(!d(0)){c.fillStyle="#fff";c.beginPath();c.arc(648,86,4.5,0,7);c.fill()}}
+ const cloudCol=li===2?"rgba(200,215,240,.75)":"rgba(255,255,255,.92)",drift=Math.sin(t*.25)*10;
+ cloud(c,180+drift,66,.8,cloudCol);cloud(c,560+drift,58,.65,cloudCol);
+ if(li===0&&d(5))cloud(c,360+drift,66,.75,cloudCol);
+ if(li===1&&!d(5))cloud(c,300+drift,58,.8,cloudCol);
+ if(li===2&&d(5))cloud(c,140+drift,58,.75,cloudCol);
+ c.fillStyle="#3d6b57";c.beginPath();c.moveTo(20,305);c.quadraticCurveTo(95,238,175,305);c.closePath();c.fill();
+ c.fillStyle="#f5f0e6";c.fillRect(84,196,24,62);
+ if(!(li===0&&d(4))){c.fillStyle="#d64541";c.fillRect(84,210,24,12);c.fillRect(84,234,24,12)}
+ c.fillStyle="#33475b";c.beginPath();c.moveTo(80,196);c.lineTo(96,178);c.lineTo(112,196);c.closePath();c.fill();
+ if(li===1&&d(4)){const lg=c.createRadialGradient(96,205,2,96,205,34);lg.addColorStop(0,"rgba(255,235,150,.95)");lg.addColorStop(1,"rgba(255,235,150,0)");
+   c.fillStyle=lg;c.beginPath();c.arc(96,205,34,0,7);c.fill()}
+ if(li===2&&d(4)){c.fillStyle="#2e7d4f";c.beginPath();c.arc(96,205,17,0,7);c.fill();c.fillStyle="#6b4a2b";c.fillRect(92,214,8,18)}
+ const sea=c.createLinearGradient(0,300,0,500);sea.addColorStop(0,L.sea[0]);sea.addColorStop(1,L.sea[1]);c.fillStyle=sea;c.fillRect(0,300,800,200);
+ c.strokeStyle="rgba(255,255,255,.5)";c.lineWidth=2.4;
+ for(let i=0;i<26;i++){const x=(i*97)%780+8+Math.sin(t*1.4+i)*7,y=318+(i*53)%165;c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+16,y-6,x+34,y);c.stroke()}
+ for(let i=0;i<22;i++){const x=(i*137)%790+5,y=312+(i*71)%175;c.fillStyle="rgba(255,240,190,"+(.12+.3*Math.abs(Math.sin(t*2+i*2.3)))+")";
+   c.beginPath();c.arc(x,y,2.2,0,7);c.fill()}
+ gull(c,300,120,1,t);gull(c,430,96,.8,t);gull(c,700,170,.9,t);
+ if(li===0&&d(0))gull(c,648,86,1.05,t);
+ if(li===1&&d(0))gull(c,120,90,.95,t);
+ c.fillStyle="#33566e";c.beginPath();c.moveTo(492,318);c.quadraticCurveTo(548,232,612,300);c.quadraticCurveTo(640,330,606,336);c.quadraticCurveTo(540,348,492,318);c.fill();
+ c.beginPath();c.moveTo(606,302);c.lineTo(662,258);c.lineTo(656,318);c.lineTo(690,338);c.lineTo(616,340);c.closePath();c.fill();
+ if(li===1&&!d(1)){c.fillStyle="#eaf4fb";c.beginPath();c.arc(620,300,13,0,7);c.fill()}
+ c.fillStyle="#eaf4fb";c.beginPath();c.ellipse(552,330,52,13,0,0,7);c.fill();
+ const spout=!(li===0&&d(1));
+ if(spout){c.strokeStyle="rgba(235,248,255,.95)";c.lineWidth=5;c.lineCap="round";
+   const jets=(li===2&&d(1))?[-26,26]:[-20,0,20],pulse=1+Math.sin(t*3)*.14;
+   jets.forEach(o=>{c.beginPath();c.moveTo(548,252);c.quadraticCurveTo(548+o,252-38*pulse,548+o*1.7,252-56*pulse);c.stroke()})}
+ const trainBob=Math.sin(t*2.4)*1.6;
+ c.save();c.translate(0,trainBob);
+ c.fillStyle="#8e3b32";c.fillRect(120,302,380,58);c.fillStyle="#6e2b24";c.fillRect(120,288,380,16);
+ c.fillStyle="#a44a3f";c.fillRect(452,272,58,88);c.fillStyle="#33475b";c.fillRect(462,282,36,30);
+ for(let i=0;i<6;i++){const x=140+i*52;let col="#ffe9a8";
+   if(li===0&&d(2)&&i===3)col="#33475b";
+   if(li===1&&d(2)&&i===1)col="#7fc4e8";
+   if(li===2&&d(2)&&i===5)col="#22344a";
+   if(col==="#ffe9a8"){c.fillStyle="rgba(255,220,140,.35)";c.fillRect(x-4,314,42,36)}
+   c.fillStyle=col;c.fillRect(x,318,34,28)}
+ c.fillStyle="#22344a";[165,245,325,405,478].forEach(x=>{c.beginPath();c.arc(x,368,17,0,7);c.fill()});
+ c.restore();
+ c.fillStyle="rgba(255,255,255,.85)";for(let i=0;i<18;i++){c.beginPath();c.arc(120+i*23,382+(i%3)*7+Math.sin(t*3+i)*2.4,7+(i%4)*2,0,7);c.fill()}
+ const flagGone=(li!==1&&d(6));
+ if(!flagGone){c.strokeStyle="#22344a";c.lineWidth=3;c.beginPath();c.moveTo(472,286);c.lineTo(472,244);c.stroke();
+   const wave=Math.sin(t*5)*3;c.fillStyle=(li===1&&d(6))?"#3a7bd5":"#d64541";c.beginPath();c.moveTo(472,244);
+   c.quadraticCurveTo(488,248+wave,502,253+wave);c.quadraticCurveTo(488,259+wave,472,264);c.closePath();c.fill()}
+ if(!(li===0&&d(3))&&!(li===2&&d(3)))dolphin(c,150,428,1,t);
+ dolphin(c,330,452,1,t);
+ if(li===1&&d(3))dolphin(c,690,430,-1,t); else dolphin(c,690,452,1,t);
+ if(li===2&&d(3))dolphin(c,150,428,-1,t);
+ found.forEach(i=>{const p=L.diffs[i];c.strokeStyle="#2ee66b";c.lineWidth=5;c.beginPath();
+   c.arc(p[0],p[1],p[2]*.72+Math.sin(t*4)*2,0,7);c.stroke()});
+ if(hintAt&&Date.now()-hintAt<1600){const i=L.diffs.findIndex((_,k)=>!found.has(k));if(i>=0){const p=L.diffs[i];
+   c.strokeStyle="#ffd166";c.lineWidth=4;c.setLineDash([8,7]);c.beginPath();c.arc(p[0],p[1],p[2]*.95,0,7);c.stroke();c.setLineDash([])}}
+}
+function hud(){$("level").textContent="第 "+(li+1)+" / 3 关 · "+LEVELS[li].name;
+ $("found").textContent="已找到 "+found.size+" / "+LEVELS[li].diffs.length;
+ $("streak").textContent="连对 "+streak;$("streak").classList.toggle("hot",streak>=3);
+ document.querySelector("#progress i").style.width=(found.size/LEVELS[li].diffs.length*100)+"%";
+ $("next").hidden=!(found.size===LEVELS[li].diffs.length&&li<2)}
+function loop(now){const t=now/1000;draw(ca,false,t);draw(cb,true,t);drawConfetti();requestAnimationFrame(loop)}
+function startLevel(i){li=i;found=new Set();penalty=0;start=Date.now();hintAt=0;streak=0;done=false;
+ clearInterval(timer);timer=setInterval(tick,500);tick();hud();
+ $("msg").textContent=i===0?"开始吧，第一处往往在天上。":"新的一关，差异换位置了。"}
+function click(e){if(done)return;const r=e.target.getBoundingClientRect();
+ const x=(e.clientX-r.left)*800/r.width,y=(e.clientY-r.top)*500/r.height;
+ const i=LEVELS[li].diffs.findIndex((p,k)=>!found.has(k)&&Math.hypot(x-p[0],y-p[1])<=p[2]);
+ if(i>=0){found.add(i);streak++;bestStreak=Math.max(bestStreak,streak);sfx.good();
+   $("msg").textContent="✓ "+LEVELS[li].diffs[i][3]+(streak>=3?"　连对 "+streak+"！":"");
+   if(found.size===LEVELS[li].diffs.length){done=true;clearInterval(timer);totalTime+=elapsed();sfx.win();burst(li<2?90:180);
+     if(li<2)$("msg").textContent="本关完成，用时 "+fmt(elapsed())+"。点「下一关」继续。";
+     else{const stars=totalTime<=240?3:totalTime<=420?2:1;
+       $("stars").textContent="★★★".slice(0,stars)+"☆☆☆".slice(0,3-stars);
+       $("final").innerHTML="总用时 "+fmt(totalTime)+" · 最高连对 "+bestStreak+"<br>Total time "+fmt(totalTime)+" · Best streak "+bestStreak+"<br>列车压海，眼力过关。";
+       $("msg").textContent="全部通关！总用时 "+fmt(totalTime);
+       setTimeout(()=>$("overlay").classList.add("show"),700)}}}
+ else{penalty+=5;streak=0;sfx.bad();$("msg").textContent="那里一样，+5 秒。再看看天上和海里。";tick()}
+ hud()}
+ca.addEventListener("click",click);cb.addEventListener("click",click);
+$("hint").onclick=()=>{if(done)return;hintAt=Date.now();penalty+=10;tick();
+ $("msg").textContent="黄色虚线圈里有一处，提示 +10 秒。"};
+$("restart").onclick=()=>startLevel(li);
+$("next").onclick=()=>startLevel(li+1);
+$("sound").onclick=()=>{soundOn=!soundOn;$("sound").textContent=soundOn?"音效 开":"音效 关";if(soundOn)sfx.good()};
+$("again").onclick=()=>{$("overlay").classList.remove("show");totalTime=0;bestStreak=0;startLevel(0)};
+startLevel(0);requestAnimationFrame(loop);
+</script></body></html>
